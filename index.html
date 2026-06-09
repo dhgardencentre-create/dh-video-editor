@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DH Garden — Video Editor</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #2F4F3A; --terra: #B96A45; --sage: #A8B89A;
+  --brown: #6B4F3F; --gold: #D9A441; --cream: #F5EFE3;
+  --cut: #e63946; --keep: #2d6a4f; --restr: #b7770d;
+  --shadow: 0 4px 20px rgba(0,0,0,0.10);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#f0ebe3; font-family:'Source Sans 3',sans-serif; color:#2a2a2a; min-height:100vh; }
+
+.banner { background:var(--green); padding:14px 24px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:100; box-shadow:0 2px 12px rgba(0,0,0,0.2); }
+.banner-logo { width:32px; height:32px; background:var(--terra); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:16px; }
+.banner h1 { font-family:'Playfair Display',serif; font-size:1rem; color:var(--cream); }
+.banner p { font-size:0.7rem; color:var(--sage); }
+.banner-badge { margin-left:auto; background:var(--terra); color:white; font-size:0.62rem; font-weight:700; padding:4px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:0.05em; }
+
+.steps-bar { background:white; border-bottom:2px solid #e0d8cc; padding:0 24px; display:flex; overflow-x:auto; }
+.step-pill { display:flex; align-items:center; gap:8px; padding:12px 18px; font-size:0.78rem; font-weight:600; color:#aaa; white-space:nowrap; border-bottom:3px solid transparent; margin-bottom:-2px; cursor:pointer; transition:all 0.2s; background:none; border-top:none; border-left:none; border-right:none; font-family:'Source Sans 3',sans-serif; }
+.step-pill.active { color:var(--green); border-bottom-color:var(--terra); }
+.step-pill.done { color:var(--keep); }
+.step-num { width:22px; height:22px; border-radius:50%; background:#eee; color:#888; font-size:0.7rem; font-weight:700; display:flex; align-items:center; justify-content:center; transition:all 0.2s; }
+.step-pill.active .step-num { background:var(--terra); color:white; }
+.step-pill.done .step-num { background:var(--keep); color:white; }
+
+.main { max-width:720px; margin:0 auto; padding:28px 20px 80px; }
+.screen { display:none; animation:up 0.3s ease; }
+.screen.active { display:block; }
+@keyframes up { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+.drop-zone { border:3px dashed var(--sage); border-radius:20px; background:white; padding:60px 40px; text-align:center; cursor:pointer; transition:all 0.3s; position:relative; box-shadow:var(--shadow); }
+.drop-zone.hover { border-color:var(--terra); background:#fff8f4; transform:scale(1.01); }
+.drop-zone.has-file { border-color:var(--keep); background:#f0faf4; border-style:solid; }
+.drop-icon { font-size:4rem; margin-bottom:16px; }
+.drop-title { font-family:'Playfair Display',serif; font-size:1.5rem; color:var(--green); margin-bottom:8px; }
+.drop-sub { font-size:0.85rem; color:#888; margin-bottom:20px; line-height:1.6; }
+.drop-btn { background:var(--terra); color:white; border:none; padding:12px 28px; border-radius:10px; font-size:0.88rem; font-weight:700; cursor:pointer; font-family:'Source Sans 3',sans-serif; transition:all 0.2s; }
+.drop-btn:hover { background:var(--brown); }
+#fileInput { display:none; }
+.file-info { background:var(--keep); color:white; border-radius:12px; padding:16px 20px; margin-top:20px; display:none; }
+.file-info.show { display:block; }
+.file-name { font-weight:700; font-size:0.95rem; margin-bottom:4px; }
+.file-meta { font-size:0.78rem; opacity:0.85; }
+
+.cmd-card { background:white; border-radius:16px; padding:24px; box-shadow:var(--shadow); margin-bottom:16px; }
+.cmd-label { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--green); margin-bottom:10px; display:block; }
+.way-tag { display:inline-block; background:var(--terra); color:white; font-size:0.62rem; font-weight:700; padding:3px 10px; border-radius:20px; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:12px; }
+.way-tag.alt { background:#8a8a8a; }
+
+.option-row { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:4px; }
+.opt-btn { padding:7px 14px; border-radius:20px; border:2px solid #ddd; background:#f9f6f0; font-size:0.78rem; font-weight:600; cursor:pointer; transition:all 0.2s; font-family:'Source Sans 3',sans-serif; color:#666; }
+.opt-btn.active { background:var(--green); border-color:var(--green); color:white; }
+
+.auto-btn { display:block; width:100%; background:linear-gradient(135deg,var(--terra),var(--brown)); color:white; border:none; padding:15px; border-radius:12px; font-size:1.02rem; font-weight:700; cursor:pointer; font-family:'Playfair Display',serif; transition:all 0.2s; margin-top:6px; }
+.auto-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(185,106,69,0.35); }
+.auto-btn:disabled { opacity:0.55; cursor:not-allowed; transform:none; box-shadow:none; }
+.auto-status { font-size:0.8rem; color:#555; margin-top:12px; line-height:1.6; text-align:center; min-height:1.2em; }
+.auto-status.err { color:var(--cut); }
+
+.big-cmd { background:#1a2e22; border-radius:12px; padding:18px 20px; font-family:monospace; font-size:0.85rem; color:#a8d5b5; line-height:1.6; word-break:break-all; margin:12px 0; position:relative; min-height:60px; }
+.big-copy { display:block; width:100%; background:#5a6f60; color:white; border:none; padding:14px; border-radius:10px; font-size:1rem; font-weight:700; cursor:pointer; font-family:'Playfair Display',serif; transition:all 0.3s; margin-top:4px; }
+.big-copy:hover { background:var(--green); }
+.big-copy.copied { background:var(--keep); }
+
+.steps-after { background:#f9f6f0; border-radius:12px; padding:18px 20px; margin-top:16px; }
+.steps-after-title { font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--terra); margin-bottom:12px; }
+.after-step { display:flex; gap:12px; align-items:flex-start; margin-bottom:12px; }
+.after-num { width:26px; height:26px; border-radius:50%; background:var(--green); color:white; font-size:0.75rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.after-text { font-size:0.82rem; color:#444; line-height:1.55; padding-top:4px; }
+.after-text strong { color:var(--terra); }
+
+.form-card { background:white; border-radius:14px; padding:20px 22px; margin-bottom:14px; box-shadow:var(--shadow); }
+.form-label { font-size:0.7rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--green); margin-bottom:8px; display:block; }
+.chip-row { display:flex; flex-wrap:wrap; gap:7px; }
+.chip { padding:6px 13px; border-radius:20px; border:1.5px solid #ddd; background:#f9f6f0; font-size:0.75rem; font-weight:600; cursor:pointer; transition:all 0.2s; font-family:'Source Sans 3',sans-serif; color:#666; }
+.chip.active { background:var(--green); border-color:var(--green); color:white; }
+.plat-row { display:flex; gap:8px; }
+.plat-chip { flex:1; padding:8px 4px; border-radius:8px; border:1.5px solid #ddd; background:#f9f6f0; font-size:0.75rem; font-weight:600; cursor:pointer; transition:all 0.2s; text-align:center; font-family:'Source Sans 3',sans-serif; color:#666; }
+.plat-chip.active { background:#1a3a5c; border-color:#4a9eff; color:#7ec8ff; }
+.expert-row { display:flex; gap:8px; }
+.expert-chip { flex:1; padding:9px 4px; border-radius:8px; border:1.5px solid #ddd; background:#f9f6f0; font-size:0.72rem; font-weight:600; cursor:pointer; transition:all 0.2s; text-align:center; line-height:1.4; font-family:'Source Sans 3',sans-serif; color:#666; }
+.expert-chip.active { background:var(--brown); border-color:var(--terra); color:white; }
+.expert-chip span { font-size:1rem; display:block; margin-bottom:2px; }
+.transcript-box { width:100%; min-height:180px; background:#111a14; border:1.5px solid var(--green); border-radius:10px; color:var(--cream); font-size:0.82rem; line-height:1.7; padding:14px; resize:vertical; font-family:'Source Sans 3',sans-serif; outline:none; transition:border-color 0.2s; }
+.transcript-box:focus { border-color:var(--terra); }
+.transcript-box::placeholder { color:#4a6352; }
+.analyze-btn { width:100%; background:linear-gradient(135deg,var(--terra),var(--brown)); border:none; color:white; font-family:'Playfair Display',serif; font-size:1.05rem; font-weight:700; padding:15px; border-radius:12px; cursor:pointer; transition:all 0.3s; }
+.analyze-btn:hover { transform:translateY(-1px); box-shadow:0 6px 20px rgba(185,106,69,0.4); }
+.analyze-btn:disabled { opacity:0.5; cursor:not-allowed; transform:none; }
+
+.result-header { background:var(--green); color:var(--cream); border-radius:14px; padding:20px 24px; margin-bottom:16px; box-shadow:var(--shadow); }
+.result-header h3 { font-family:'Playfair Display',serif; font-size:1.3rem; margin-bottom:4px; }
+.result-header p { font-size:0.8rem; color:var(--sage); }
+.stat-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.stat-card { background:white; border-radius:12px; padding:14px; text-align:center; box-shadow:0 2px 8px rgba(0,0,0,0.07); }
+.stat-label { font-size:0.65rem; text-transform:uppercase; letter-spacing:0.08em; color:#888; margin-bottom:5px; font-weight:600; }
+.stat-value { font-family:'Playfair Display',serif; font-size:1.6rem; font-weight:700; }
+.stat-sub { font-size:0.67rem; color:#aaa; }
+.rsection { margin-bottom:20px; }
+.rsection-title { font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:var(--terra); margin-bottom:10px; padding-bottom:6px; border-bottom:2px solid #e0d8cc; }
+.hook-box { border-radius:11px; padding:15px 18px; margin-bottom:10px; color:white; }
+.hook-box h4 { font-size:0.7rem; text-transform:uppercase; letter-spacing:0.07em; opacity:0.8; margin-bottom:6px; }
+.hook-text { font-size:0.9rem; line-height:1.7; font-style:italic; font-family:'Playfair Display',serif; }
+.tl-item { display:flex; gap:12px; margin-bottom:11px; }
+.tl-num { width:36px; height:36px; border-radius:50%; background:var(--green); color:white; font-size:0.88rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-family:'Playfair Display',serif; }
+.tl-body { background:white; border-radius:10px; padding:11px 14px; flex:1; box-shadow:0 2px 6px rgba(0,0,0,0.06); }
+.tl-title { font-weight:700; color:var(--green); font-size:0.83rem; margin-bottom:2px; }
+.tl-detail { font-size:0.78rem; color:#555; line-height:1.55; }
+.dec-card { background:white; border-radius:11px; padding:13px 15px; margin-bottom:8px; box-shadow:0 2px 7px rgba(0,0,0,0.06); border-left:5px solid; animation:slideIn 0.3s ease both; }
+@keyframes slideIn { from{opacity:0;transform:translateX(8px)} to{opacity:1;transform:translateX(0)} }
+.dec-card.cut { border-left-color:var(--cut); background:#fffafa; }
+.dec-card.keep { border-left-color:var(--keep); background:#f8fdf9; }
+.dec-card.restr { border-left-color:var(--restr); background:#fffdf5; }
+.badge { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:20px; font-size:0.64rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase; margin-bottom:6px; }
+.badge.cut { background:#fde8ea; color:var(--cut); }
+.badge.keep { background:#e8f5ed; color:var(--keep); }
+.badge.restr { background:#fff8e8; color:var(--restr); }
+.dec-quote { font-style:italic; font-size:0.79rem; color:#555; background:rgba(0,0,0,0.04); padding:7px 11px; border-radius:6px; margin:6px 0; line-height:1.55; }
+.dec-reason { font-size:0.8rem; color:#333; line-height:1.6; }
+.broll-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.broll-card { background:white; border-radius:10px; padding:12px; box-shadow:0 2px 6px rgba(0,0,0,0.06); border-top:3px solid var(--sage); }
+.broll-when { font-size:0.67rem; font-weight:700; text-transform:uppercase; letter-spacing:0.07em; color:var(--terra); margin-bottom:4px; }
+.broll-what { font-size:0.78rem; color:#333; line-height:1.5; }
+.cta-box { background:var(--green); color:var(--cream); border-radius:12px; padding:18px 22px; font-size:0.9rem; line-height:1.75; font-style:italic; font-family:'Playfair Display',serif; box-shadow:var(--shadow); margin-bottom:12px; }
+.progress-bar-wrap { background:white; border-radius:11px; padding:13px 16px; margin-bottom:14px; box-shadow:var(--shadow); display:flex; align-items:center; gap:12px; }
+.progress-bg { flex:1; height:8px; background:#e0d8cc; border-radius:99px; overflow:hidden; }
+.progress-fill { height:100%; background:var(--gold); border-radius:99px; transition:width 0.4s; width:0%; }
+.progress-txt { font-size:0.76rem; font-weight:700; color:var(--green); white-space:nowrap; }
+.check-item { display:flex; align-items:flex-start; gap:12px; background:white; border-radius:10px; padding:13px 15px; margin-bottom:7px; box-shadow:0 2px 6px rgba(0,0,0,0.06); cursor:pointer; transition:all 0.2s; border:2px solid transparent; }
+.check-item:hover { border-color:var(--sage); }
+.check-item.checked { background:#e8f5ed; border-color:var(--keep); }
+.check-box { width:22px; height:22px; border-radius:6px; border:2.5px solid #ccc; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; transition:all 0.2s; margin-top:1px; color:transparent; }
+.check-item.checked .check-box { background:var(--keep); border-color:var(--keep); color:white; }
+.check-text { font-size:0.81rem; line-height:1.55; color:#333; }
+.check-item.checked .check-text { color:var(--keep); text-decoration:line-through; opacity:0.7; }
+.done-box { text-align:center; padding:28px 20px; background:#e8f5ed; border-radius:12px; margin-top:12px; display:none; }
+.done-box .done-icon { font-size:2.8rem; }
+.done-box h3 { font-family:'Playfair Display',serif; font-size:1.5rem; color:var(--keep); margin:8px 0 6px; }
+.done-box p { font-size:0.82rem; color:#555; }
+.btn-row { display:flex; gap:10px; margin-top:20px; }
+.btn { padding:10px 20px; border-radius:8px; font-size:0.83rem; font-weight:700; cursor:pointer; border:none; font-family:'Source Sans 3',sans-serif; transition:all 0.2s; }
+.btn-ghost { background:white; color:var(--green); border:2px solid var(--sage); }
+.btn-ghost:hover { border-color:var(--green); }
+.btn-primary { background:var(--terra); color:white; }
+.btn-primary:hover { background:var(--brown); }
+.btn-primary:disabled { opacity:0.5; cursor:not-allowed; }
+.info-box { background:#e8f0ff; border-left:4px solid #2255cc; border-radius:8px; padding:10px 14px; font-size:0.79rem; color:#2244aa; line-height:1.6; margin:10px 0; }
+
+.loading-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:999; align-items:center; justify-content:center; }
+.loading-overlay.show { display:flex; }
+.loading-box { background:white; border-radius:16px; padding:36px 40px; text-align:center; max-width:300px; }
+.loader { width:44px; height:44px; border:4px solid #e0d8cc; border-top-color:var(--terra); border-radius:50%; animation:spin 0.9s linear infinite; margin:0 auto 16px; }
+@keyframes spin { to{transform:rotate(360deg)} }
+.loading-box h3 { font-family:'Playfair Display',serif; font-size:1.1rem; color:var(--green); margin-bottom:4px; }
+.loading-box p { font-size:0.78rem; color:#888; }
+
+@media(max-width:580px){
+  .broll-grid{grid-template-columns:1fr}
+  .stat-row{grid-template-columns:1fr}
+  .expert-row,.plat-row{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loader">
+  <div class="loading-box">
+    <div class="loader"></div>
+    <h3 id="loaderTitle">AI đang phân tích...</h3>
+    <p id="loaderSub">Vui lòng chờ 15–25 giây</p>
+  </div>
+</div>
+
+<div class="banner">
+  <div class="banner-logo">🌿</div>
+  <div>
+    <h1>DH Garden Video Editor</h1>
+    <p>3 bước đơn giản · Kéo & thả · AI phân tích</p>
+  </div>
+  <div class="banner-badge">Gemini AI</div>
+</div>
+
+<div class="steps-bar">
+  <button class="step-pill active" onclick="goStep(0)" id="sp0"><span class="step-num" id="sn0">1</span>Kéo video vào</button>
+  <button class="step-pill" onclick="goStep(1)" id="sp1"><span class="step-num" id="sn1">2</span>Lấy transcript</button>
+  <button class="step-pill" onclick="goStep(2)" id="sp2"><span class="step-num" id="sn2">3</span>Phân tích AI</button>
+</div>
+
+<div class="main">
+
+<!-- STEP 1 -->
+<div class="screen active" id="s0">
+  <div class="drop-zone" id="dropZone"
+    ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDrop(event)"
+    onclick="document.getElementById('fileInput').click()">
+    <input type="file" id="fileInput" accept="video/*,.mov,.mp4,.avi,.mkv,.m4v" onchange="onFileSelect(event)">
+    <div class="drop-icon" id="dropIcon">🎬</div>
+    <div class="drop-title" id="dropTitle">Kéo video vào đây</div>
+    <div class="drop-sub" id="dropSub">Hỗ trợ tất cả định dạng: .MOV .MP4 .AVI .MKV<br>iPhone · DJI Pocket 3 · Camera bất kỳ</div>
+    <button class="drop-btn" onclick="event.stopPropagation(); document.getElementById('fileInput').click()">📁 Hoặc chọn file</button>
+    <div class="file-info" id="fileInfo">
+      <div class="file-name" id="fileName">—</div>
+      <div class="file-meta" id="fileMeta">—</div>
+    </div>
+  </div>
+  <div style="margin-top:20px; text-align:right">
+    <button class="btn btn-primary" id="nextBtn1" onclick="goStep(1)" disabled>Tiếp: Lấy transcript →</button>
+  </div>
+</div>
+
+<!-- STEP 2 -->
+<div class="screen" id="s1">
+
+  <!-- CÁCH 1: TỰ ĐỘNG -->
+  <div class="cmd-card" id="autoCard">
+    <span class="way-tag">Cách 1 · Tự động · Không cần cài gì</span>
+    <span class="cmd-label">🌐 Ngôn ngữ trong video</span>
+    <div class="option-row" style="margin-bottom:14px">
+      <button class="opt-btn active" onclick="setLang(this,'English')">🇬🇧 English</button>
+      <button class="opt-btn" onclick="setLang(this,'Vietnamese')">🇻🇳 Tiếng Việt</button>
+      <button class="opt-btn" onclick="setLang(this,'French')">🇫🇷 French</button>
+      <button class="opt-btn" onclick="setLang(this,'Chinese')">🇨🇳 Chinese</button>
+    </div>
+    <button class="auto-btn" id="autoBtn" onclick="autoTranscribe()">🪄 Lấy transcript tự động</button>
+    <div class="auto-status" id="autoStatus">Bấm nút trên — máy chủ sẽ tự nghe video và viết transcript (hợp video ≤ ~4 phút).</div>
+  </div>
+
+  <!-- CÁCH 2: WHISPER -->
+  <div class="cmd-card">
+    <span class="way-tag alt">Cách 2 · Whisper · Cho video dài/nặng</span>
+    <span class="cmd-label">🧠 Chất lượng transcribe</span>
+    <div class="option-row" style="margin-bottom:12px">
+      <button class="opt-btn" onclick="setModel(this,'base')">⚡ Nhanh (base)</button>
+      <button class="opt-btn active" onclick="setModel(this,'medium')">⭐ Cân bằng (medium)</button>
+      <button class="opt-btn" onclick="setModel(this,'large')">🎯 Chính xác nhất (large)</button>
+    </div>
+    <span class="cmd-label">⚡ Lệnh của bạn — đã tự điền tên file</span>
+    <div class="big-cmd" id="generatedCmd">—</div>
+    <button class="big-copy" id="copyBtn" onclick="copyCmd()">📋 Copy lệnh này</button>
+    <div class="steps-after">
+      <div class="steps-after-title">Sau khi copy lệnh — làm 3 bước:</div>
+      <div class="after-step"><div class="after-num">1</div><div class="after-text">Đặt video ở <strong>Desktop</strong>. Mở <strong>Terminal</strong> (Mac: Command+Space → gõ Terminal).</div></div>
+      <div class="after-step"><div class="after-num">2</div><div class="after-text">Paste lệnh → nhấn <strong>Enter</strong> → chờ chạy xong (1–5 phút).</div></div>
+      <div class="after-step"><div class="after-num">3</div><div class="after-text">Mở file <strong id="txtFileName">.txt</strong> trên Desktop → <strong>Ctrl/Cmd+A → C</strong> copy hết → sang Bước 3 dán vào.</div></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(0)">← Đổi video</button>
+    <button class="btn btn-primary" onclick="goStep(2)">Tiếp: Phân tích AI →</button>
+  </div>
+</div>
+
+<!-- STEP 3 -->
+<div class="screen" id="s2">
+  <div id="analysisForm">
+    <div class="form-card">
+      <label class="form-label">🎬 Loại video</label>
+      <div class="chip-row">
+        <button class="chip active" onclick="toggleChip(this)">Talking Head (Darrell)</button>
+        <button class="chip" onclick="toggleChip(this)">B-roll cửa hàng</button>
+        <button class="chip" onclick="toggleChip(this)">Dual Host (Hiền+Darrell)</button>
+        <button class="chip" onclick="toggleChip(this)">Outdoor / Vườn</button>
+        <button class="chip" onclick="toggleChip(this)">Pottery product shot</button>
+        <button class="chip" onclick="toggleChip(this)">Thăm vườn khách hàng</button>
+      </div>
+    </div>
+    <div class="form-card">
+      <label class="form-label">🎯 Platform</label>
+      <div class="plat-row">
+        <button class="plat-chip active" onclick="togglePlat(this)">YouTube Long</button>
+        <button class="plat-chip" onclick="togglePlat(this)">Shorts</button>
+        <button class="plat-chip" onclick="togglePlat(this)">Reels</button>
+        <button class="plat-chip" onclick="togglePlat(this)">TikTok</button>
+      </div>
+    </div>
+    <div class="form-card">
+      <label class="form-label">⚡ Expert mode</label>
+      <div class="expert-row">
+        <button class="expert-chip" onclick="toggleExpert(this)" data-mode="mrbeast"><span>⚡</span>Mr. Beast</button>
+        <button class="expert-chip" onclick="toggleExpert(this)" data-mode="aliabdaal"><span>📚</span>Ali Abdaal</button>
+        <button class="expert-chip" onclick="toggleExpert(this)" data-mode="ptl"><span>🇻🇳</span>PTL Style</button>
+        <button class="expert-chip active" onclick="toggleExpert(this)" data-mode="dh"><span>🌿</span>DH Garden</button>
+      </div>
+    </div>
+    <div class="form-card">
+      <label class="form-label">📝 Transcript (tự điền nếu dùng Cách 1, hoặc dán từ file .txt)</label>
+      <textarea class="transcript-box" id="transcript"
+        placeholder="Transcript sẽ hiện ở đây sau khi 'Lấy transcript tự động'...&#10;&#10;Hoặc dán tay: [0:00] Hello everyone..."></textarea>
+    </div>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">🎬 Tạo Edit Plan ngay</button>
+  </div>
+
+  <div id="resultWrap" style="display:none">
+    <div class="result-header"><h3 id="r-title">Edit Plan</h3><p id="r-summary"></p></div>
+    <div class="stat-row">
+      <div class="stat-card"><div class="stat-label">Hook Score</div><div class="stat-value" id="r-hook">-</div><div class="stat-sub">/10</div></div>
+      <div class="stat-card"><div class="stat-label">Retention hiện tại</div><div class="stat-value" id="r-rnow" style="color:var(--cut)">-</div></div>
+      <div class="stat-card"><div class="stat-label">Sau khi edit</div><div class="stat-value" id="r-rafter" style="color:var(--keep)">-</div></div>
+    </div>
+    <div class="rsection"><div class="rsection-title">🎯 Hook mới gợi ý</div><div class="info-box" id="r-hookfb"></div><div id="r-hooks"></div></div>
+    <div class="rsection"><div class="rsection-title">🗂️ Cấu trúc video mới</div><div id="r-structure"></div></div>
+    <div class="rsection"><div class="rsection-title">✂️ Cắt / Giữ / Restructure</div><div id="r-decisions"></div></div>
+    <div class="rsection"><div class="rsection-title">🎥 B-roll cần quay</div><div class="broll-grid" id="r-broll"></div></div>
+    <div class="rsection"><div class="rsection-title">📣 CTA cuối video</div><div class="cta-box" id="r-cta"></div></div>
+    <div class="rsection">
+      <div class="rsection-title">✅ Checklist</div>
+      <div class="progress-bar-wrap"><div class="progress-bg"><div class="progress-fill" id="pFill"></div></div><div class="progress-txt" id="pTxt">0 / 0</div></div>
+      <div id="r-checklist"></div>
+      <div class="done-box" id="doneBox"><div class="done-icon">🎉</div><h3>Hoàn thành!</h3><p>Gửi bản edit cho Hiền review nhé!</p></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="resetAnalysis()">← Video mới</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ In</button>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ── STATE ──
+let selectedFile = null, fileName = '', selLang = 'English', selModel = 'medium';
+let selTypes = ['Talking Head (Darrell)'], selPlat = 'YouTube Long', selExpert = 'dh';
+let totalChecks = 0, checkedCount = 0;
+
+function $(id){ return document.getElementById(id); }
+
+// ── STEPS ──
+function goStep(i) {
+  ['s0','s1','s2'].forEach((id,j) => $(id).classList.toggle('active', j===i));
+  ['sp0','sp1','sp2'].forEach((id,j) => {
+    $(id).classList.toggle('active', j===i);
+    $(id).classList.toggle('done', j < i);
+  });
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// ── DRAG & DROP ──
+function onDragOver(e){ e.preventDefault(); $('dropZone').classList.add('hover'); }
+function onDragLeave(e){ $('dropZone').classList.remove('hover'); }
+function onDrop(e){ e.preventDefault(); $('dropZone').classList.remove('hover'); const f=e.dataTransfer.files[0]; if(f) processFile(f); }
+function onFileSelect(e){ const f=e.target.files[0]; if(f) processFile(f); }
+
+function processFile(file) {
+  selectedFile = file;
+  fileName = file.name;
+  const sizeMB = (file.size/1024/1024).toFixed(1);
+  $('dropZone').classList.add('has-file');
+  $('dropIcon').textContent = '✅';
+  $('dropTitle').textContent = 'Video đã chọn!';
+  $('dropSub').textContent = '';
+  $('fileInfo').classList.add('show');
+  $('fileName').textContent = '📹 ' + fileName;
+  $('fileMeta').textContent = sizeMB + ' MB · Nhấn để đổi file';
+  $('nextBtn1').disabled = false;
+  updateCmd();
+  $('txtFileName').textContent = fileName.replace(/\.[^.]+$/, '') + '.txt';
+}
+
+// ── CÁCH 1: TỰ ĐỘNG ──
+function setLang(btn,val){ btn.closest('.option-row').querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); selLang=val; }
+function setModel(btn,val){ btn.closest('.option-row').querySelectorAll('.opt-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); selModel=val; updateCmd(); }
+
+async function autoTranscribe() {
+  if (!selectedFile) { setAuto('Chưa có video. Quay lại Bước 1 chọn video.', true); return; }
+  $('autoBtn').disabled = true;
+  setAuto('⏳ Đang đọc audio từ video...');
+  try {
+    const wav = await extractWav(selectedFile);
+    const approxMB = (wav.byteLength/1024/1024).toFixed(1);
+    if (wav.byteLength > 8*1024*1024) {
+      setAuto('Video hơi dài (audio ~'+approxMB+'MB). Dùng Cách 2 (Whisper) bên dưới cho video dài nhé.', true);
+      $('autoBtn').disabled = false; return;
+    }
+    setAuto('⏳ Đang gửi lên máy chủ phiên dịch ('+approxMB+'MB)...');
+    const audioBase64 = abToBase64(wav);
+    const res = await fetch('/api/transcribe', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ audioBase64, lang: selLang })
+    });
+    if (res.status === 503) {
+      setAuto('Phiên dịch tự động chưa được bật. Dùng Cách 2 (Whisper) bên dưới — hoặc nhờ Hiền thêm GROQ_API_KEY.', true);
+      $('autoBtn').disabled = false; return;
+    }
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lỗi máy chủ');
+    $('transcript').value = data.transcript || '';
+    setAuto('✅ Xong! Đã điền transcript. Đang sang Bước 3...');
+    setTimeout(()=>goStep(2), 700);
+  } catch (err) {
+    setAuto('Không phiên dịch tự động được (' + err.message + '). Dùng Cách 2 (Whisper) bên dưới.', true);
+  }
+  $('autoBtn').disabled = false;
+}
+function setAuto(msg, isErr){ const el=$('autoStatus'); el.textContent=msg; el.classList.toggle('err', !!isErr); }
+
+// Giải mã audio của video, hạ xuống 16kHz mono, đóng gói WAV (PCM16).
+async function extractWav(file) {
+  const buf = await file.arrayBuffer();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  let decoded;
+  try { decoded = await ctx.decodeAudioData(buf); }
+  finally { ctx.close && ctx.close(); }
+  const rate = 16000;
+  const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(decoded.duration*rate)), rate);
+  const src = offline.createBufferSource();
+  src.buffer = decoded; src.connect(offline.destination); src.start(0);
+  const rendered = await offline.startRendering();
+  return encodeWav(rendered.getChannelData(0), rate);
+}
+function encodeWav(samples, rate) {
+  const buffer = new ArrayBuffer(44 + samples.length*2);
+  const view = new DataView(buffer);
+  const w = (off,s)=>{ for(let i=0;i<s.length;i++) view.setUint8(off+i, s.charCodeAt(i)); };
+  w(0,'RIFF'); view.setUint32(4, 36+samples.length*2, true); w(8,'WAVE'); w(12,'fmt ');
+  view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
+  view.setUint32(24,rate,true); view.setUint32(28,rate*2,true); view.setUint16(32,2,true);
+  view.setUint16(34,16,true); w(36,'data'); view.setUint32(40, samples.length*2, true);
+  let off=44;
+  for (let i=0;i<samples.length;i++,off+=2){ let s=Math.max(-1,Math.min(1,samples[i])); view.setInt16(off, s<0?s*0x8000:s*0x7FFF, true); }
+  return buffer;
+}
+function abToBase64(buf){
+  let binary=''; const bytes=new Uint8Array(buf); const chunk=0x8000;
+  for(let i=0;i<bytes.length;i+=chunk){ binary += String.fromCharCode.apply(null, bytes.subarray(i,i+chunk)); }
+  return btoa(binary);
+}
+
+// ── CÁCH 2: WHISPER COMMAND ──
+function updateCmd(){
+  if (!fileName) return;
+  const cmd = `whisper "~/Desktop/${fileName}" --language ${selLang} --model ${selModel} --output_format txt --output_dir ~/Desktop`;
+  $('generatedCmd').textContent = cmd;
+}
+function copyCmd(){
+  navigator.clipboard.writeText($('generatedCmd').textContent).then(()=>{
+    const b=$('copyBtn'); b.textContent='✅ Đã copy!'; b.classList.add('copied');
+    setTimeout(()=>{ b.textContent='📋 Copy lệnh này'; b.classList.remove('copied'); }, 2500);
+  });
+}
+
+// ── STEP 3: FORM ──
+function toggleChip(btn){ btn.classList.toggle('active'); const t=btn.textContent.trim(); selTypes = btn.classList.contains('active') ? [...selTypes,t] : selTypes.filter(x=>x!==t); }
+function togglePlat(btn){ document.querySelectorAll('.plat-chip').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); selPlat=btn.textContent.trim(); }
+function toggleExpert(btn){ document.querySelectorAll('.expert-chip').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); selExpert=btn.dataset.mode; }
+
+async function analyze() {
+  const transcript = $('transcript').value.trim();
+  if (!transcript) { alert('Vui lòng lấy hoặc dán transcript trước!'); return; }
+  $('analyzeBtn').disabled = true;
+  $('loaderTitle').textContent = 'AI đang phân tích...';
+  $('loaderSub').textContent = 'Vui lòng chờ 15–25 giây';
+  $('loader').classList.add('show');
+  try {
+    const res = await fetch('/api/analyze', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ transcript, fileName, lang:selLang, types:selTypes, platform:selPlat, expert:selExpert })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Lỗi máy chủ');
+    renderResult(data.plan);
+  } catch (err) {
+    alert('Lỗi: ' + err.message);
+    $('analyzeBtn').disabled = false;
+  }
+  $('loader').classList.remove('show');
+}
+
+function renderResult(r) {
+  r = r || {};
+  $('analysisForm').style.display = 'none';
+  $('resultWrap').style.display = 'block';
+  $('r-title').textContent = r.video_title || fileName || 'Edit Plan';
+  $('r-summary').textContent = r.summary || '';
+  const hs = parseInt(r.hook_score)||5;
+  $('r-hook').textContent = hs+'/10';
+  $('r-hook').style.color = hs>=7?'var(--keep)':hs>=5?'var(--gold)':'var(--cut)';
+  $('r-rnow').textContent = r.retention_current||'-';
+  $('r-rafter').textContent = r.retention_after||'-';
+  $('r-hookfb').innerHTML = '💡 ' + esc(r.hook_feedback||'');
+
+  $('r-hooks').innerHTML = (r.hook_suggestions||[]).map((h,i)=>`
+    <div class="hook-box" style="background:linear-gradient(135deg,${i===0?'var(--terra),var(--brown)':'var(--green),#1a3d28'})">
+      <h4>${esc(h.label||('Option '+(i+1)))}</h4><div class="hook-text">${esc(h.text||'')}</div>
+    </div>`).join('');
+
+  $('r-structure').innerHTML = (r.structure||[]).map(s=>`
+    <div class="tl-item"><div class="tl-num">${esc(s.step||'')}</div>
+      <div class="tl-body"><div class="tl-title">${esc(s.title||'')} <span style="color:var(--terra);font-weight:400;font-size:0.76rem">${esc(s.time||'')}</span></div>
+      <div class="tl-detail">${esc(s.detail||'')}</div></div></div>`).join('');
+
+  $('r-decisions').innerHTML = (r.decisions||[]).map((d,i)=>{
+    const cls = d.action==='CẮT'?'cut':d.action==='GIỮ'?'keep':'restr';
+    const em = d.action==='CẮT'?'✂️':d.action==='GIỮ'?'✅':'🔄';
+    const imp = (d.impact||'');
+    const ic = imp.startsWith('+')?'var(--keep)':imp.startsWith('-')?'var(--cut)':'#888';
+    return `<div class="dec-card ${cls}" style="animation-delay:${i*.04}s">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+        <span class="badge ${cls}">${em} ${esc(d.action||'')}</span>
+        ${imp?`<span style="font-size:0.66rem;color:${ic};font-weight:600;margin-left:auto">${esc(imp)}</span>`:''}
+      </div>
+      ${d.quote?`<div class="dec-quote">"${esc(d.quote)}"</div>`:''}
+      <div class="dec-reason">${esc(d.reason||'')}</div></div>`;
+  }).join('');
+
+  $('r-broll').innerHTML = (r.broll||[]).map(b=>`
+    <div class="broll-card"><div class="broll-when">🎥 ${esc(b.when||'')}</div><div class="broll-what">${esc(b.what||'')}</div></div>`).join('');
+
+  $('r-cta').textContent = r.cta||'';
+
+  const items = r.checklist||[];
+  totalChecks = items.length; checkedCount = 0;
+  $('r-checklist').innerHTML = items.map(item=>`
+    <div class="check-item" onclick="toggleCheck(this)"><div class="check-box">✓</div><div class="check-text">${esc(item)}</div></div>`).join('');
+  $('doneBox').style.display = 'none';
+  updateProgress();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function toggleCheck(el){ const was=el.classList.contains('checked'); el.classList.toggle('checked'); checkedCount += was?-1:1; updateProgress(); }
+function updateProgress(){
+  const pct = totalChecks>0?Math.round(checkedCount/totalChecks*100):0;
+  $('pFill').style.width = pct+'%';
+  $('pTxt').textContent = checkedCount+' / '+totalChecks+' hoàn thành';
+  $('doneBox').style.display = checkedCount>=totalChecks&&totalChecks>0?'block':'none';
+}
+function resetAnalysis(){
+  $('analysisForm').style.display='block'; $('resultWrap').style.display='none';
+  $('analyzeBtn').disabled=false; $('transcript').value='';
+  selectedFile=null; fileName='';
+  $('dropZone').classList.remove('has-file'); $('dropIcon').textContent='🎬';
+  $('dropTitle').textContent='Kéo video vào đây'; $('fileInfo').classList.remove('show');
+  $('nextBtn1').disabled=true;
+  goStep(0);
+}
+</script>
+</body>
+</html>
